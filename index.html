@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>数字听写解密</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366F1', // 主色调：柔和的紫色
+                        secondary: '#F59E0B', // 辅助色：温暖的橙色
+                        success: '#10B981', // 成功色：绿色
+                        danger: '#EF4444',  // 失败色：红色
+                        light: '#F3F4F6',   // 浅色背景
+                        dark: '#1F2937'     // 深色文本
+                    },
+                    fontFamily: {
+                        cute: ['"Comic Sans MS"', '"Marker Felt"', 'Arial', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .number-btn {
+                @apply w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-full flex items-center justify-center text-xl sm:text-2xl md:text-3xl font-bold cursor-pointer transition-all duration-300 shadow-lg hover:shadow-xl active:scale-95 font-cute;
+            }
+            .btn-primary {
+                @apply bg-primary text-white hover:bg-primary/80;
+            }
+            .btn-secondary {
+                @apply bg-secondary text-white hover:bg-secondary/80;
+            }
+            .btn-success {
+                @apply bg-success text-white hover:bg-success/80;
+            }
+            .btn-danger {
+                @apply bg-danger text-white hover:bg-danger/80;
+            }
+            .card {
+                @apply bg-white rounded-2xl shadow-xl p-4 sm:p-6 transition-all duration-300;
+            }
+            .bounce-in {
+                animation: bounceIn 0.5s ease forwards;
+            }
+            .shake {
+                animation: shake 0.5s ease-in-out;
+            }
+            .pulse {
+                animation: pulse 1s infinite;
+            }
+            .highlight-correct {
+                @apply bg-success/20 border-success;
+            }
+            .highlight-wrong {
+                @apply bg-danger/20 border-danger;
+            }
+            .shuffle-animation {
+                animation: shuffle 0.8s ease-in-out;
+            }
+            .speaking-indicator {
+                animation: speaking 1.5s infinite;
+            }
+            .warning-blink {
+                animation: blink 1.2s infinite;
+            }
+            /* 移动端触摸优化 */
+            .touch-friendly {
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            /* 设置面板动画 */
+            .settings-panel {
+                transition: transform 0.3s ease, opacity 0.3s ease, height 0.3s ease, margin 0.3s ease;
+                overflow: hidden;
+            }
+            .settings-hidden {
+                transform: translateY(-20px);
+                opacity: 0;
+                pointer-events: none;
+                height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .settings-visible {
+                transform: translateY(0);
+                opacity: 1;
+            }
+            /* 设置图标动画 - 仅齿轮旋转 */
+            .settings-icon-container {
+                transition: transform 0.3s ease;
+                display: inline-block;
+            }
+            .settings-icon-active {
+                transform: rotate(180deg);
+            }
+        }
+        
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes shuffle {
+            0% { transform: rotate(0deg) scale(1); opacity: 0.7; }
+            25% { transform: rotate(-5deg) scale(0.95); opacity: 0.5; }
+            50% { transform: rotate(0deg) scale(1.05); opacity: 0.7; }
+            75% { transform: rotate(5deg) scale(0.95); opacity: 0.5; }
+            100% { transform: rotate(0deg) scale(1); opacity: 1; }
+        }
+        
+        @keyframes speaking {
+            0% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.7; }
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* 自定义滚动条 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #c5c5c5;
+            border-radius: 10px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen touch-friendly">
+    <div class="container mx-auto px-4 py-2 md:py-3">
+        <!-- 游戏标题和设置按钮 -->
+        <header class="text-center mb-2 md:mb-3 relative">
+            <h1 class="text-[clamp(1.5rem,4vw,2.2rem)] font-bold text-primary mb-1 bounce-in">
+                <i class="fa fa-lock mr-2"></i>数字听写解密
+            </h1>
+            <p class="text-gray-600 text-sm sm:text-base">聆听数字，解密密码！（密码无重复数字）</p>
+            
+            <!-- 设置图标按钮 - 调整结构使只有齿轮旋转 -->
+            <button id="settingsToggle" class="absolute top-0 right-4 flex items-center gap-1 text-primary hover:text-primary/80 transition-colors duration-300 touch-friendly">
+                <span class="settings-icon-container">
+                    <i class="fa fa-cog text-2xl md:text-3xl"></i>
+                </span>
+                <span class="text-lg hidden sm:inline">设置</span>
+            </button>
+        </header>
+        
+        <!-- 游戏设置面板 (默认隐藏) -->
+        <div id="settingsPanel" class="settings-panel settings-hidden max-w-4xl mx-auto mb-3 md:mb-4 card">
+            <h2 class="text-xl font-bold mb-3 text-primary flex items-center">
+                <i class="fa fa-sliders mr-2"></i>游戏设置
+            </h2>
+            
+            <!-- 每轮局数设置 -->
+            <div class="mb-3">
+                <label class="block text-gray-700 mb-1.5">每轮局数</label>
+                <div class="flex flex-wrap gap-2 mb-2">
+                    <button class="rounds-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="4">4</button>
+                    <button class="rounds-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="8">8</button>
+                    <button class="rounds-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="12">12</button>
+                    <button class="rounds-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="16">16</button>
+                    <button class="rounds-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="20">20</button>
+                    <button class="rounds-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="24">24</button>
+                </div>
+                <div class="flex gap-2">
+                    <input type="number" id="customRounds" placeholder="自定义局数 (4-30)" 
+                           class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
+                           min="4" max="30">
+                    <span class="text-gray-500 flex items-center">局</span>
+                </div>
+                <p id="roundsWarning" class="text-xs text-danger mt-1 hidden warning-blink">
+                    <i class="fa fa-exclamation-circle mr-1"></i>请输入4-30之间的整数
+                </p>
+            </div>
+            
+            <!-- 每局尝试次数设置 -->
+            <div class="mb-3">
+                <label class="block text-gray-700 mb-1.5">每局尝试次数</label>
+                <div class="flex flex-wrap gap-2 mb-2">
+                    <button class="attempts-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="3">3</button>
+                    <button class="attempts-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="5">5</button>
+                    <button class="attempts-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="7">7</button>
+                    <button class="attempts-btn px-3 py-1 bg-gray-200 hover:bg-primary/20 rounded-md" data-value="10">10</button>
+                </div>
+                <div class="flex gap-2">
+                    <input type="number" id="customAttempts" placeholder="自定义次数 (1-15)" 
+                           class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
+                           min="1" max="15">
+                    <span class="text-gray-500 flex items-center">次</span>
+                </div>
+                <p id="attemptsWarning" class="text-xs text-danger mt-1 hidden warning-blink">
+                    <i class="fa fa-exclamation-circle mr-1"></i>请输入1-15之间的整数
+                </p>
+            </div>
+
+            <!-- 语音设置 -->
+            <div class="mb-3">
+                <label class="block text-gray-700 mb-1.5">语音设置</label>
+                <select id="voiceSelect" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">
+                    <option value="default">默认语音</option>
+                    <!-- 会动态填充可用语音 -->
+                </select>
+                <p id="mobileVoiceHint" class="text-xs text-gray-500 mt-1 hidden">
+                    <i class="fa fa-mobile mr-1 text-lg"></i>移动端可能需要点击屏幕激活语音
+                </p>
+            </div>
+            
+            <!-- 密码设置 -->
+            <div class="mb-3">
+                <label class="block text-gray-700 mb-1.5">
+                    自定义密码 
+                    <span class="text-xs text-danger ml-1">(需无重复数字)</span>
+                </label>
+                <div class="flex gap-2">
+                    <input type="text" id="customPassword" placeholder="输入3-8位无重复数字" 
+                           class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50"
+                           maxlength="8">
+                    <button id="generatePassword" class="btn-primary px-3 py-2 rounded-lg text-sm">
+                        <i class="fa fa-random mr-1"></i>随机生成
+                    </button>
+                </div>
+                <!-- 重复数字警告 -->
+                <p id="duplicateWarning" class="text-xs text-danger mt-1 hidden warning-blink">
+                    <i class="fa fa-exclamation-circle mr-1"></i>密码中包含重复数字，请修改
+                </p>
+            </div>
+            
+            <!-- 密码长度 -->
+            <div class="mb-3">
+                <label class="block text-gray-700 mb-1.5">密码长度: <span id="lengthValue">4</span>位</label>
+                <input type="range" id="passwordLength" min="3" max="8" value="4" 
+                       class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary">
+            </div>
+            
+            <!-- 打乱频率 -->
+            <div class="mb-3">
+                <label class="block text-gray-700 mb-1.5">打乱频率: <span id="shuffleValue">中等</span></label>
+                <select id="shuffleFrequency" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">
+                    <option value="everytime">每次尝试后</option>
+                    <option value="medium" selected>中等</option>
+                    <option value="rarely">较少</option>
+                    <option value="never">从不</option>
+                </select>
+            </div>
+        </div>
+        
+        <!-- 游戏容器 - 优化顶部空白 -->
+        <main class="max-w-4xl mx-auto" id="gameContainer">
+            <!-- 移动端提示条：解决语音播报问题 -->
+            <div id="mobileSpeechNotice" class="bg-primary/10 text-primary p-2 rounded-lg mb-2 md:mb-3 text-sm text-center hidden">
+                <i class="fa fa-info-circle mr-1"></i>请点击"开始游戏"后稍候，语音需要准备时间
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+                <!-- 左侧：游戏状态 -->
+                <section>
+                    <div class="card mb-3 md:mb-4">
+                        <h2 class="text-xl font-bold mb-3 text-primary flex items-center">
+                            <i class="fa fa-info-circle mr-2"></i>游戏状态
+                        </h2>
+                        
+                        <!-- 当前局数 -->
+                        <div class="mb-3">
+                            <label class="block text-gray-700 mb-1.5">当前进度</label>
+                            <div class="flex items-center justify-center">
+                                <span class="text-lg font-bold text-primary">第 <span id="currentRound">1</span> / <span id="totalRounds">4</span> 局</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2.5 mt-1.5">
+                                <div id="roundsProgress" class="bg-secondary h-2.5 rounded-full" style="width: 25%"></div>
+                            </div>
+                        </div>
+                        
+                        <!-- 本轮战绩 -->
+                        <div class="mb-3">
+                            <label class="block text-gray-700 mb-1.5">本轮战绩</label>
+                            <div class="flex justify-center">
+                                <span class="bg-success/20 text-success px-3 py-1 rounded-full text-sm font-medium">
+                                    胜利: <span id="winCount">0</span> 局
+                                </span>
+                                <span class="bg-danger/20 text-danger px-3 py-1 rounded-full text-sm font-medium ml-2">
+                                    失败: <span id="loseCount">0</span> 局
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <!-- 输入显示 -->
+                        <div class="mb-3">
+                            <label class="block text-gray-700 mb-1.5">当前输入</label>
+                            <div id="inputDisplay" class="flex gap-2 justify-center py-2">
+                                <!-- 动态生成的输入框 -->
+                            </div>
+                        </div>
+                        
+                        <!-- 语音播放状态 -->
+                        <div id="speechStatus" class="mb-3 hidden">
+                            <div class="flex items-center text-primary">
+                                <i class="fa fa-volume-up speaking-indicator mr-2"></i>
+                                <span>正在朗读数字...</span>
+                            </div>
+                            <!-- 正在朗读的数字显示 -->
+                            <div id="currentSpeakingNumber" class="text-center mt-1.5 text-primary font-medium hidden">
+                                正在朗读: <span></span>
+                            </div>
+                        </div>
+                        
+                        <!-- 尝试次数 -->
+                        <div class="mb-3">
+                            <label class="block text-gray-700 mb-1.5">尝试次数: <span id="attemptsCount">0</span></label>
+                            <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                <div id="attemptsProgress" class="bg-primary h-2.5 rounded-full" style="width: 0%"></div>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">最多可尝试: <span id="maxAttempts">5</span>次</p>
+                        </div>
+                        
+                        <!-- 控制按钮 -->
+                        <div class="flex gap-2">
+                            <button id="repeatAudio" class="flex-1 btn-primary py-2 rounded-lg" disabled>
+                                <i class="fa fa-repeat mr-1"></i>重听
+                            </button>
+                            <button id="resetGame" class="flex-1 btn-danger py-2 rounded-lg" disabled>
+                                <i class="fa fa-refresh mr-1"></i>重置
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 手动打乱按钮 -->
+                    <button id="shuffleManually" class="w-full btn-primary py-2 mb-3 md:mb-4 rounded-lg text-lg font-bold" disabled>
+                        <i class="fa fa-refresh mr-2"></i>手动打乱键盘
+                    </button>
+                    
+                    <!-- 开始按钮 -->
+                    <button id="startGame" class="w-full btn-secondary py-3 rounded-lg text-lg font-bold pulse">
+                        <i class="fa fa-play mr-2"></i>开始游戏
+                    </button>
+                </section>
+                
+                <!-- 右侧：游戏区域 -->
+                <section>
+                    <!-- 数字键盘 -->
+                    <div class="card mb-3 md:mb-4">
+                        <h2 class="text-xl font-bold mb-3 text-center text-primary">
+                            <i class="fa fa-keyboard-o mr-2"></i>数字键盘
+                        </h2>
+                        
+                        <div id="numberPad" class="grid grid-cols-3 gap-2.5">
+                            <!-- 数字按钮将动态生成 -->
+                        </div>
+                    </div>
+                    
+                    <!-- 游戏提示 -->
+                    <div id="gameMessage" class="mt-3 md:mt-4 text-center text-lg font-bold py-2 px-4 rounded-xl hidden mb-3 md:mb-4">
+                        <!-- 动态提示信息 -->
+                    </div>
+                    
+                    <!-- 历史记录 -->
+                    <div class="card mb-3 md:mb-4">
+                        <h2 class="text-lg font-bold mb-2 text-center text-primary">
+                            <i class="fa fa-history mr-1"></i>本局尝试记录
+                        </h2>
+                        <div id="attemptsHistory" class="text-sm max-h-36 overflow-y-auto custom-scrollbar">
+                            <!-- 尝试历史将动态生成 -->
+                        </div>
+                    </div>
+                    
+                    <!-- 轮次统计 -->
+                    <div class="card">
+                        <h2 class="text-lg font-bold mb-2 text-center text-primary">
+                            <i class="fa fa-bar-chart mr-1"></i>轮次统计
+                        </h2>
+                        <div id="roundsHistory" class="text-sm">
+                            <div class="grid grid-cols-3 gap-1 text-center text-gray-500 text-xs mb-1">
+                                <div>局数</div>
+                                <div>结果</div>
+                                <div>尝试次数</div>
+                            </div>
+                            <!-- 轮次历史将动态生成 -->
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </main>
+        
+        <!-- 轮次结算模态框 -->
+        <div id="roundsCompleteModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 hidden">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl bounce-in">
+                <h2 class="text-2xl font-bold text-primary mb-3 text-center">
+                    <i class="fa fa-trophy mr-2"></i>本轮结束
+                </h2>
+                <div class="text-center mb-5">
+                    <p class="text-lg mb-2">本轮共 <span id="finalTotalRounds" class="font-bold text-primary">4</span> 局</p>
+                    <div class="flex justify-center items-center gap-6 my-3">
+                        <div>
+                            <p class="text-success font-bold text-3xl" id="finalWinCount">0</p>
+                            <p class="text-gray-600">胜利局数</p>
+                        </div>
+                        <div>
+                            <p class="text-danger font-bold text-3xl" id="finalLoseCount">0</p>
+                            <p class="text-gray-600">失败局数</p>
+                        </div>
+                    </div>
+                    <p class="text-gray-600">胜率: <span id="winRate" class="font-bold">0%</span></p>
+                </div>
+                <div class="flex gap-3">
+                    <button id="newRound" class="flex-1 btn-secondary py-3 rounded-lg text-lg font-bold">
+                        开始新的一轮
+                    </button>
+                    <button id="closeRoundResult" class="flex-1 btn-primary py-3 rounded-lg text-lg font-bold">
+                        返回设置
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 引导教程模态框 -->
+        <div id="tutorialModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl bounce-in">
+                <h2 class="text-2xl font-bold text-primary mb-3 text-center">游戏教程</h2>
+                <div class="space-y-3 mb-5">
+                    <div class="flex items-start">
+                        <span class="bg-primary text-white rounded-full w-6 h-6 flex items-center justify-center mr-2 flex-shrink-0 mt-0.5">1</span>
+                        <p>点击右上角设置图标，调整游戏参数</p>
+                    </div>
+                    <div class="flex items-start">
+                        <span class="bg-primary text-white rounded-full w-6 h-6 flex items-center justify-center mr-2 flex-shrink-0 mt-0.5">2</span>
+                        <p>点击"开始游戏"，聆听系统朗读的密码序列</p>
+                    </div>
+                    <div class="flex items-start">
+                        <span class="bg-primary text-white rounded-full w-6 h-6 flex items-center justify-center mr-2 flex-shrink-0 mt-0.5">3</span>
+                        <p>根据听到的数字，点击数字键盘输入密码（无重复数字）</p>
+                    </div>
+                    <div class="flex items-start">
+                        <span class="bg-primary text-white rounded-full w-6 h-6 flex items-center justify-center mr-2 flex-shrink-0 mt-0.5">4</span>
+                        <p>完成所有局数后查看本轮统计结果</p>
+                    </div>
+                    <div class="bg-primary/10 p-2 rounded-lg text-sm mt-1">
+                        <i class="fa fa-mobile text-primary mr-1 text-lg"></i>
+                        <span>移动设备上请先点击屏幕激活语音功能</span>
+                    </div>
+                </div>
+                <button id="closeTutorial" class="w-full btn-secondary py-3 rounded-lg text-lg font-bold">
+                    开始游戏
+                </button>
+            </div>
+        </div>
+        
+        <!-- 语音支持模态框 -->
+        <div id="speechSupportModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 hidden">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl bounce-in">
+                <h2 class="text-2xl font-bold text-danger mb-3 text-center">
+                    <i class="fa fa-exclamation-triangle mr-2"></i>语音支持问题
+                </h2>
+                <p class="mb-5 text-center">您的设备可能不支持语音朗读功能，这会影响游戏体验。请尝试点击屏幕任意位置后重试。</p>
+                <button id="closeSpeechSupport" class="w-full btn-primary py-3 rounded-lg text-lg font-bold">
+                    我知道了
+                </button>
+            </div>
+        </div>
+        
+        <!-- 重置确认模态框 -->
+        <div id="resetConfirmModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 hidden">
+            <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl bounce-in">
+                <h2 class="text-2xl font-bold text-danger mb-3 text-center">
+                    <i class="fa fa-exclamation-circle mr-2"></i>确认重置
+                </h2>
+                <p class="mb-5 text-center">确定要重置游戏吗？当前的游戏进度将会丢失。</p>
+                <div class="flex gap-3">
+                    <button id="cancelReset" class="flex-1 btn-primary py-3 rounded-lg text-lg font-bold">
+                        取消
+                    </button>
+                    <button id="confirmReset" class="flex-1 btn-danger py-3 rounded-lg text-lg font-bold">
+                        确认重置
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 页脚版权信息 -->
+        <footer class="mt-4 md:mt-6 text-center text-gray-600 font-cute text-sm">
+            <p>数字听写解密 © 2025</p>
+        </footer>
+    </div>
+    
+    <script>
+        // 游戏状态变量
+        const gameState = {
+            isPlaying: false,
+            targetPassword: [],
+            userInput: [],
+            passwordLength: 4,
+            shuffleFrequency: 'medium',
+            shuffleCounter: 0,
+            numberPositions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+            attempts: 0,
+            maxAttempts: 5,  // 每局最大尝试次数
+            attemptsHistory: [],
+            isSpeaking: false,
+            speechQueue: [], // 语音队列，用于精确控制播报顺序
+            selectedVoice: null, // 选中的语音
+            speechSupported: true, // 默认假设支持语音
+            isMobile: false, // 是否为移动设备
+            settingsVisible: false, // 设置面板是否可见
+            
+            // 轮次相关状态
+            totalRounds: 4,   // 每轮总局数
+            currentRound: 1,  // 当前局数
+            winCount: 0,      // 胜利局数
+            loseCount: 0,     // 失败局数
+            roundsHistory: [] // 轮次历史记录
+        };
+        
+        // DOM元素
+        const elements = {
+            numberPad: document.getElementById('numberPad'),
+            inputDisplay: document.getElementById('inputDisplay'),
+            customPassword: document.getElementById('customPassword'),
+            generatePassword: document.getElementById('generatePassword'),
+            passwordLength: document.getElementById('passwordLength'),
+            lengthValue: document.getElementById('lengthValue'),
+            shuffleFrequency: document.getElementById('shuffleFrequency'),
+            shuffleValue: document.getElementById('shuffleValue'),
+            shuffleManually: document.getElementById('shuffleManually'),
+            startGame: document.getElementById('startGame'),
+            repeatAudio: document.getElementById('repeatAudio'),
+            resetGame: document.getElementById('resetGame'),
+            gameMessage: document.getElementById('gameMessage'),
+            tutorialModal: document.getElementById('tutorialModal'),
+            closeTutorial: document.getElementById('closeTutorial'),
+            attemptsCount: document.getElementById('attemptsCount'),
+            attemptsProgress: document.getElementById('attemptsProgress'),
+            maxAttempts: document.getElementById('maxAttempts'),
+            attemptsHistory: document.getElementById('attemptsHistory'),
+            speechStatus: document.getElementById('speechStatus'),
+            currentSpeakingNumber: document.getElementById('currentSpeakingNumber'),
+            speechSupportModal: document.getElementById('speechSupportModal'),
+            closeSpeechSupport: document.getElementById('closeSpeechSupport'),
+            resetConfirmModal: document.getElementById('resetConfirmModal'),
+            cancelReset: document.getElementById('cancelReset'),
+            confirmReset: document.getElementById('confirmReset'),
+            duplicateWarning: document.getElementById('duplicateWarning'),
+            
+            // 轮次相关元素
+            customRounds: document.getElementById('customRounds'),
+            roundsWarning: document.getElementById('roundsWarning'),
+            roundsBtns: document.querySelectorAll('.rounds-btn'),
+            currentRound: document.getElementById('currentRound'),
+            totalRounds: document.getElementById('totalRounds'),
+            roundsProgress: document.getElementById('roundsProgress'),
+            winCount: document.getElementById('winCount'),
+            loseCount: document.getElementById('loseCount'),
+            roundsHistory: document.getElementById('roundsHistory'),
+            roundsCompleteModal: document.getElementById('roundsCompleteModal'),
+            finalTotalRounds: document.getElementById('finalTotalRounds'),
+            finalWinCount: document.getElementById('finalWinCount'),
+            finalLoseCount: document.getElementById('finalLoseCount'),
+            winRate: document.getElementById('winRate'),
+            newRound: document.getElementById('newRound'),
+            closeRoundResult: document.getElementById('closeRoundResult'),
+            
+            // 尝试次数相关元素
+            customAttempts: document.getElementById('customAttempts'),
+            attemptsWarning: document.getElementById('attemptsWarning'),
+            attemptsBtns: document.querySelectorAll('.attempts-btn'),
+            
+            // 语音设置元素
+            voiceSelect: document.getElementById('voiceSelect'),
+            mobileVoiceHint: document.getElementById('mobileVoiceHint'),
+            mobileSpeechNotice: document.getElementById('mobileSpeechNotice'),
+            
+            // 设置面板相关元素
+            settingsToggle: document.getElementById('settingsToggle'),
+            settingsPanel: document.getElementById('settingsPanel'),
+            gameContainer: document.getElementById('gameContainer')
+        };
+        
+        // 切换设置面板显示/隐藏
+        function toggleSettingsPanel() {
+            gameState.settingsVisible = !gameState.settingsVisible;
+            
+            // 更新设置面板状态
+            if (gameState.settingsVisible) {
+                elements.settingsPanel.classList.remove('settings-hidden');
+                elements.settingsPanel.classList.add('settings-visible');
+                // 只给齿轮图标添加旋转类
+                elements.settingsToggle.querySelector('.settings-icon-container').classList.add('settings-icon-active');
+            } else {
+                elements.settingsPanel.classList.remove('settings-visible');
+                elements.settingsPanel.classList.add('settings-hidden');
+                // 只移除齿轮图标的旋转类
+                elements.settingsToggle.querySelector('.settings-icon-container').classList.remove('settings-icon-active');
+            }
+            
+            // 无论显示还是隐藏，都调整游戏区位置
+            adjustGameContainerMargin();
+        }
+        
+        // 动态调整游戏容器的顶部间距 - 优化顶部空白的核心函数
+        function adjustGameContainerMargin() {
+            // 根据视口高度和设置面板状态计算合适的顶部间距
+            const viewportHeight = window.innerHeight;
+            let marginTop = '0';
+            
+            // 小屏幕设备（手机）使用相对较小的间距
+            if (window.innerWidth < 768) {
+                // 设置面板隐藏时，进一步减小顶部间距
+                marginTop = gameState.settingsVisible 
+                    ? (viewportHeight > 600 ? '0.25rem' : '0')
+                    : '0';
+            } else {
+                // 大屏幕根据高度和设置面板状态动态调整
+                marginTop = gameState.settingsVisible
+                    ? (viewportHeight > 800 ? '0.5rem' : '0.25rem')
+                    : '0';
+            }
+            
+            elements.gameContainer.style.marginTop = marginTop;
+        }
+        
+        // 检测是否为移动设备
+        function detectMobileDevice() {
+            const userAgent = navigator.userAgent.toLowerCase();
+            const isMobile = /iphone|ipad|ipod|android|blackberry|windows phone/g.test(userAgent);
+            gameState.isMobile = isMobile;
+            
+            // 显示移动端相关提示
+            if (isMobile) {
+                elements.mobileVoiceHint.classList.remove('hidden');
+                elements.mobileSpeechNotice.classList.remove('hidden');
+            }
+            
+            return isMobile;
+        }
+        
+        // 初始化数字键盘
+        function initializeNumberPad() {
+            elements.numberPad.innerHTML = '';
+            
+            // 电话拨号键盘布局
+            const positions = [
+                {row: 0, col: 0}, // 1
+                {row: 0, col: 1}, // 2
+                {row: 0, col: 2}, // 3
+                {row: 1, col: 0}, // 4
+                {row: 1, col: 1}, // 5
+                {row: 1, col: 2}, // 6
+                {row: 2, col: 0}, // 7
+                {row: 2, col: 1}, // 8
+                {row: 2, col: 2}, // 9
+                {row: 3, col: 1}  // 0
+            ];
+            
+            // 创建12个网格位置（3x4）
+            for (let i = 0; i < 12; i++) {
+                const cell = document.createElement('div');
+                cell.dataset.index = i;
+                elements.numberPad.appendChild(cell);
+            }
+            
+            // 在指定位置放置数字按钮
+            positions.forEach((pos, index) => {
+                const gridIndex = pos.row * 3 + pos.col;
+                const cell = elements.numberPad.children[gridIndex];
+                cell.innerHTML = '';
+                
+                const number = gameState.numberPositions[index];
+                const button = document.createElement('button');
+                button.className = 'number-btn btn-primary w-full h-full touch-friendly';
+                button.textContent = number;
+                button.dataset.number = number.toString();
+                
+                // 添加点击事件
+                button.addEventListener('click', () => {
+                    if (gameState.isPlaying && !gameState.isSpeaking) {
+                        // 防止重复输入相同数字
+                        if (gameState.userInput.includes(number)) {
+                            showTemporaryMessage("密码中无重复数字", 'danger');
+                            return;
+                        }
+                        handleNumberClick(number);
+                    }
+                });
+                
+                cell.appendChild(button);
+            });
+        }
+        
+        // 处理数字点击
+        function handleNumberClick(number) {
+            // 播放点击音效
+            playSound('click');
+            
+            // 添加到用户输入
+            gameState.userInput.push(number);
+            updateInputDisplay();
+            
+            // 检查是否输入完成
+            if (gameState.userInput.length === gameState.targetPassword.length) {
+                checkResult();
+            }
+        }
+        
+        // 更新输入显示
+        function updateInputDisplay() {
+            elements.inputDisplay.innerHTML = '';
+            
+            // 确保显示与密码长度一致的输入框
+            for (let i = 0; i < gameState.targetPassword.length; i++) {
+                const inputCircle = document.createElement('div');
+                inputCircle.className = 'w-10 h-10 rounded-full border-2 flex items-center justify-center';
+                
+                if (i < gameState.userInput.length) {
+                    inputCircle.className += ' border-primary bg-primary/10';
+                    inputCircle.textContent = gameState.userInput[i];
+                } else {
+                    inputCircle.className += ' border-gray-300';
+                }
+                
+                elements.inputDisplay.appendChild(inputCircle);
+            }
+        }
+        
+        // 检查是否有重复数字
+        function hasDuplicates(arr) {
+            return new Set(arr).size !== arr.length;
+        }
+        
+        // 生成无重复数字的随机密码
+        function generateRandomPassword(length) {
+            // 确保长度不超过10（0-9共10个数字）
+            length = Math.min(length, 10);
+            
+            // 创建0-9数字数组
+            const numbers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+            const password = [];
+            
+            // 随机选择不重复的数字
+            for (let i = 0; i < length; i++) {
+                const randomIndex = Math.floor(Math.random() * numbers.length);
+                password.push(numbers[randomIndex]);
+                // 移除已选择的数字，确保不重复
+                numbers.splice(randomIndex, 1);
+            }
+            
+            return password;
+        }
+        
+        // 初始化语音选项
+        function initVoiceOptions() {
+            // 检查浏览器是否支持语音合成
+            if (!('speechSynthesis' in window)) {
+                gameState.speechSupported = false;
+                elements.voiceSelect.disabled = true;
+                elements.voiceSelect.innerHTML = '<option value="default">浏览器不支持语音合成</option>';
+                return;
+            }
+            
+            // 移动设备特殊处理：预加载语音
+            if (gameState.isMobile) {
+                // 提前创建语音合成实例，解决移动端延迟问题
+                window.speechSynthesis.getVoices();
+                
+                // 添加全局点击事件，激活语音功能（移动端需要用户交互）
+                document.addEventListener('click', initializeMobileSpeech, { once: true });
+            }
+            
+            // 当语音列表加载完成时更新选项
+            function loadVoices() {
+                const voices = window.speechSynthesis.getVoices();
+                const voiceSelect = elements.voiceSelect;
+                
+                // 保存当前选中的语音
+                const currentVoice = voiceSelect.value;
+                
+                // 清除现有选项（保留默认选项）
+                while (voiceSelect.options.length > 1) {
+                    voiceSelect.remove(1);
+                }
+                
+                // 过滤中文语音并添加到选项
+                const chineseVoices = voices.filter(voice => 
+                    voice.lang.includes('zh') || 
+                    voice.name.includes('Chinese') ||
+                    voice.name.includes('汉语') ||
+                    voice.name.includes('中文')
+                );
+                
+                // 如果没有找到中文语音，添加所有可用语音
+                const voicesToAdd = chineseVoices.length > 0 ? chineseVoices : voices;
+                
+                voicesToAdd.forEach(voice => {
+                    const option = document.createElement('option');
+                    option.value = voice.voiceURI;
+                    option.textContent = `${voice.name} (${voice.lang})`;
+                    voiceSelect.appendChild(option);
+                });
+                
+                // 恢复之前选中的语音
+                if (currentVoice && currentVoice !== 'default') {
+                    voiceSelect.value = currentVoice;
+                }
+                
+                // 设置默认选中的语音
+                if (chineseVoices.length > 0) {
+                    gameState.selectedVoice = chineseVoices[0];
+                }
+            }
+            
+            // 初始化语音列表
+            loadVoices();
+            
+            // 监听语音列表变化事件
+            if (window.speechSynthesis.onvoiceschanged !== undefined) {
+                window.speechSynthesis.onvoiceschanged = loadVoices;
+            } else if (window.speechSynthesis.addEventListener) {
+                window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
+            }
+            
+            // 语音选择变化事件
+            elements.voiceSelect.addEventListener('change', () => {
+                const selectedVoiceURI = elements.voiceSelect.value;
+                if (selectedVoiceURI === 'default') {
+                    gameState.selectedVoice = null;
+                } else {
+                    const voices = window.speechSynthesis.getVoices();
+                    gameState.selectedVoice = voices.find(voice => voice.voiceURI === selectedVoiceURI) || null;
+                }
+            });
+        }
+        
+        // 移动端语音初始化：通过用户交互激活语音功能
+        function initializeMobileSpeech() {
+            if (!gameState.isMobile || !('speechSynthesis' in window)) return;
+            
+            try {
+                // 播放一段无声语音来激活语音引擎
+                const utterance = new SpeechSynthesisUtterance(' ');
+                window.speechSynthesis.speak(utterance);
+                
+                // 预加载语音列表
+                setTimeout(() => {
+                    window.speechSynthesis.getVoices();
+                }, 500);
+                
+                console.log('移动端语音功能已激活');
+            } catch (e) {
+                console.error('移动端语音初始化失败:', e);
+            }
+        }
+        
+        // 语音播报系统
+        function playPasswordAudio(password) {
+            // 检查浏览器是否支持语音合成
+            if (!('speechSynthesis' in window)) {
+                elements.speechSupportModal.classList.remove('hidden');
+                return;
+            }
+            
+            // 移动设备特殊处理：确保在用户交互后调用
+            if (gameState.isMobile && document.visibilityState !== 'visible') {
+                showTemporaryMessage("请确保应用在前台并点击屏幕激活语音", 'danger');
+                return;
+            }
+            
+            // 停止任何正在进行的语音
+            stopSpeech();
+            
+            // 显示语音播放状态
+            gameState.isSpeaking = true;
+            elements.speechStatus.classList.remove('hidden');
+            elements.repeatAudio.disabled = true;
+            
+            // 清空并初始化语音队列
+            gameState.speechQueue = [...password];
+            
+            console.log('开始播报数字序列:', gameState.speechQueue);
+            
+            // 移动端延迟处理，确保语音引擎准备就绪
+            const delay = gameState.isMobile ? 300 : 0;
+            
+            setTimeout(() => {
+                // 处理可能的语音合成未准备好的情况
+                if (window.speechSynthesis.pending || window.speechSynthesis.speaking) {
+                    setTimeout(processSpeechQueue, 500);
+                } else {
+                    processSpeechQueue();
+                }
+            }, delay);
+        }
+        
+        // 处理语音队列，确保按顺序播报
+        function processSpeechQueue() {
+            if (gameState.speechQueue.length === 0) {
+                // 队列处理完毕
+                handleSpeechEnd();
+                return;
+            }
+            
+            // 获取下一个要播报的数字
+            const number = gameState.speechQueue.shift();
+            const numberStr = number.toString();
+            
+            // 显示正在朗读的数字
+            elements.currentSpeakingNumber.classList.remove('hidden');
+            elements.currentSpeakingNumber.querySelector('span').textContent = numberStr;
+            
+            // 高亮当前播报的数字按钮
+            highlightNumberButton(number);
+            
+            try {
+                // 创建新的语音实例
+                const speech = new SpeechSynthesisUtterance();
+                
+                // 配置语音参数 - 移动端优化
+                speech.text = numberStr;
+                speech.lang = 'zh-CN';
+                speech.rate = gameState.isMobile ? 0.7 : 0.8; // 移动端语速稍慢
+                speech.pitch = 1;
+                speech.volume = 1;
+                
+                // 使用选中的语音（如果有）
+                if (gameState.selectedVoice) {
+                    speech.voice = gameState.selectedVoice;
+                }
+                
+                // 语音结束后处理下一个数字
+                speech.onend = function() {
+                    // 检查是否还有更多数字要播报
+                    if (gameState.speechQueue.length > 0) {
+                        // 移动端增加间隔时间，确保清晰可辨
+                        const interval = gameState.isMobile ? 700 : 500;
+                        setTimeout(processSpeechQueue, interval);
+                    } else {
+                        // 所有数字播报完毕
+                        handleSpeechEnd();
+                    }
+                };
+                
+                // 语音错误处理
+                speech.onerror = function(event) {
+                    console.error('语音播报错误:', event.error);
+                    
+                    // 移动端常见错误处理
+                    if (gameState.isMobile) {
+                        showTemporaryMessage("语音播放失败，请点击重听", 'danger');
+                    }
+                    
+                    // 继续处理队列，跳过错误的数字
+                    setTimeout(processSpeechQueue, 500);
+                };
+                
+                // 移动设备特殊处理：确保语音播放
+                if (gameState.isMobile) {
+                    // 强制使用默认语音引擎
+                    speech.voice = null;
+                    
+                    // 先取消所有可能的语音任务
+                    window.speechSynthesis.cancel();
+                    
+                    // 小延迟后再播放，避免移动端阻塞
+                    setTimeout(() => {
+                        window.speechSynthesis.speak(speech);
+                    }, 100);
+                } else {
+                    // 桌面端直接播放
+                    window.speechSynthesis.speak(speech);
+                }
+            } catch (e) {
+                console.error('创建语音实例失败:', e);
+                showTemporaryMessage("语音功能出现问题，请重试", 'danger');
+                handleSpeechEnd();
+            }
+        }
+        
+        // 停止所有语音播报
+        function stopSpeech() {
+            window.speechSynthesis.cancel();
+            gameState.speechQueue = [];
+            elements.currentSpeakingNumber.classList.add('hidden');
+        }
+        
+        // 语音播报结束处理
+        function handleSpeechEnd() {
+            gameState.isSpeaking = false;
+            elements.speechStatus.classList.add('hidden');
+            elements.currentSpeakingNumber.classList.add('hidden');
+            elements.repeatAudio.disabled = false;
+            console.log('数字序列播报完毕');
+        }
+        
+        // 高亮显示数字按钮
+        function highlightNumberButton(number) {
+            const buttons = document.querySelectorAll('.number-btn');
+            buttons.forEach(button => {
+                if (Number(button.dataset.number) === number) {
+                    button.classList.add('bg-secondary');
+                    button.classList.remove('bg-primary');
+                    
+                    setTimeout(() => {
+                        if (document.contains(button)) {
+                            button.classList.remove('bg-secondary');
+                            button.classList.add('bg-primary');
+                        }
+                    }, 500);
+                }
+            });
+        }
+        
+        // 打乱数字键盘
+        function shuffleNumberPad() {
+            if (!gameState.isPlaying || gameState.isSpeaking) return;
+            
+            playSound('shuffle');
+            elements.numberPad.classList.add('shuffle-animation');
+            
+            // 洗牌算法确保数字不重复
+            let numbers = [...gameState.numberPositions];
+            for (let i = numbers.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+            }
+            
+            // 确保与原顺序不同
+            if (arraysAreEqual(numbers, gameState.numberPositions) && numbers.length > 1) {
+                [numbers[0], numbers[1]] = [numbers[1], numbers[0]];
+            }
+            
+            gameState.numberPositions = numbers;
+            
+            setTimeout(() => {
+                initializeNumberPad();
+                setTimeout(() => {
+                    elements.numberPad.classList.remove('shuffle-animation');
+                }, 100);
+                showTemporaryMessage("键盘已打乱", 'info');
+            }, 400);
+        }
+        
+        // 显示临时消息
+        function showTemporaryMessage(text, type) {
+            elements.gameMessage.textContent = text;
+            elements.gameMessage.className = `mt-3 md:mt-4 text-center text-lg font-bold py-2 px-4 rounded-xl bounce-in`;
+            
+            if (type === 'info') {
+                elements.gameMessage.classList.add('bg-primary/20', 'text-primary', 'border-2', 'border-primary');
+            } else if (type === 'success') {
+                elements.gameMessage.classList.add('bg-success/20', 'text-success', 'border-2', 'border-success');
+            } else if (type === 'danger') {
+                elements.gameMessage.classList.add('bg-danger/20', 'text-danger', 'border-2', 'border-danger');
+            }
+            
+            elements.gameMessage.classList.remove('hidden');
+            
+            setTimeout(() => {
+                if (gameState.isPlaying) {
+                    elements.gameMessage.classList.add('hidden');
+                }
+            }, 2000);
+        }
+        
+        // 精确的数组比较函数
+        function arraysAreEqual(arr1, arr2) {
+            // 检查是否都是数组
+            if (!Array.isArray(arr1) || !Array.isArray(arr2)) {
+                return false;
+            }
+            
+            // 检查长度是否相同
+            if (arr1.length !== arr2.length) {
+                return false;
+            }
+            
+            // 逐个元素比较
+            for (let i = 0; i < arr1.length; i++) {
+                if (arr1[i] !== arr2[i]) {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+        
+        // 检查结果
+        function checkResult() {
+            if (gameState.isSpeaking) return;
+            
+            // 增加尝试次数
+            gameState.attempts++;
+            updateAttemptsDisplay();
+            
+            // 保存尝试记录
+            saveAttemptToHistory();
+            
+            // 执行精确比较
+            const isCorrect = arraysAreEqual(gameState.userInput, gameState.targetPassword);
+            
+            // 输出调试信息
+            console.log("验证结果:", {
+                目标密码: gameState.targetPassword,
+                用户输入: gameState.userInput,
+                是否正确: isCorrect
+            });
+            
+            if (isCorrect) {
+                highlightInputResults(true);
+                showMessage(`恭喜你，本局解密成功！共用了 ${gameState.attempts} 次尝试`, 'success');
+                playSound('success');
+                
+                // 记录胜利
+                gameState.winCount++;
+                // 保存本局记录
+                saveRoundHistory(true);
+                // 更新显示
+                updateRoundStats();
+                
+                // 延迟后进入下一局或结束
+                setTimeout(() => {
+                    nextRound();
+                }, 2000);
+            } else {
+                highlightInputResults(false);
+                
+                if (gameState.attempts >= gameState.maxAttempts) {
+                    // 显示正确密码供用户核对
+                    showMessage(`本局已达到最大尝试次数，正确密码是: ${gameState.targetPassword.join('')}`, 'danger');
+                    playSound('error');
+                    
+                    // 记录失败
+                    gameState.loseCount++;
+                    // 保存本局记录
+                    saveRoundHistory(false);
+                    // 更新显示
+                    updateRoundStats();
+                    
+                    // 延迟后进入下一局或结束
+                    setTimeout(() => {
+                        nextRound();
+                    }, 2000);
+                } else {
+                    showMessage(`解密失败，还有 ${gameState.maxAttempts - gameState.attempts} 次尝试机会`, 'danger');
+                    playSound('error');
+                    
+                    setTimeout(() => {
+                        if (!gameState.isPlaying) return;
+                        
+                        gameState.userInput = [];
+                        updateInputDisplay();
+                        
+                        if (shouldShuffle()) {
+                            shuffleNumberPad();
+                            gameState.shuffleCounter = 0;
+                        } else {
+                            gameState.shuffleCounter++;
+                        }
+                    }, 2000);
+                }
+            }
+        }
+        
+        // 保存轮次历史记录
+        function saveRoundHistory(isWin) {
+            gameState.roundsHistory.push({
+                round: gameState.currentRound,
+                isWin: isWin,
+                attempts: gameState.attempts,
+                password: gameState.targetPassword.join('')
+            });
+            
+            // 更新轮次历史显示
+            updateRoundsHistoryDisplay();
+        }
+        
+        // 更新轮次历史显示
+        function updateRoundsHistoryDisplay() {
+            elements.roundsHistory.innerHTML = `
+                <div class="grid grid-cols-3 gap-1 text-center text-gray-500 text-xs mb-1">
+                    <div>局数</div>
+                    <div>结果</div>
+                    <div>尝试次数</div>
+                </div>
+            `;
+            
+            gameState.roundsHistory.forEach(record => {
+                const roundEntry = document.createElement('div');
+                roundEntry.className = 'grid grid-cols-3 gap-1 text-center py-1 border-b border-gray-100';
+                
+                const roundNum = document.createElement('div');
+                roundNum.textContent = record.round;
+                
+                const result = document.createElement('div');
+                result.className = record.isWin ? 'text-success font-medium' : 'text-danger';
+                result.textContent = record.isWin ? '胜利' : '失败';
+                
+                const attempts = document.createElement('div');
+                attempts.textContent = record.attempts;
+                
+                roundEntry.appendChild(roundNum);
+                roundEntry.appendChild(result);
+                roundEntry.appendChild(attempts);
+                
+                elements.roundsHistory.appendChild(roundEntry);
+            });
+        }
+        
+        // 更新轮次统计
+        function updateRoundStats() {
+            elements.winCount.textContent = gameState.winCount;
+            elements.loseCount.textContent = gameState.loseCount;
+        }
+        
+        // 进入下一局
+        function nextRound() {
+            // 检查是否完成所有局数
+            if (gameState.currentRound >= gameState.totalRounds) {
+                // 显示轮次结算
+                showRoundCompletion();
+                return;
+            }
+            
+            // 进入下一局
+            gameState.currentRound++;
+            resetCurrentRound();
+            
+            // 更新局数显示
+            elements.currentRound.textContent = gameState.currentRound;
+            const progressPercent = (gameState.currentRound / gameState.totalRounds) * 100;
+            elements.roundsProgress.style.width = `${progressPercent}%`;
+            
+            // 只有当打乱频率不是"从不"时才打乱键盘
+            if (gameState.shuffleFrequency !== 'never') {
+                shuffleNumberPad();
+            }
+            
+            // 延迟后开始新局
+            setTimeout(() => {
+                startNewRound();
+            }, 1000);
+        }
+        
+        // 重置当前局状态
+        function resetCurrentRound() {
+            gameState.userInput = [];
+            gameState.attempts = 0;
+            gameState.attemptsHistory = [];
+            gameState.shuffleCounter = 0;
+            
+            elements.attemptsHistory.innerHTML = '';
+            updateInputDisplay();
+            updateAttemptsDisplay();
+            elements.gameMessage.classList.add('hidden');
+        }
+        
+        // 开始新的一局
+        function startNewRound() {
+            // 处理自定义密码（如果有）
+            const customPassword = elements.customPassword.value.trim();
+            if (customPassword && /^\d+$/.test(customPassword) && !hasDuplicates(customPassword.split('').map(Number))) {
+                gameState.targetPassword = customPassword.split('').map(Number);
+            } else {
+                // 生成新的随机密码
+                gameState.targetPassword = generateRandomPassword(gameState.passwordLength);
+            }
+            
+            // 播放新密码
+            playPasswordAudio(gameState.targetPassword);
+            
+            // 调试信息
+            console.log(`第${gameState.currentRound}局开始，目标密码:`, gameState.targetPassword);
+        }
+        
+        // 显示轮次完成结果
+        function showRoundCompletion() {
+            gameState.isPlaying = false;
+            
+            // 更新结算信息
+            elements.finalTotalRounds.textContent = gameState.totalRounds;
+            elements.finalWinCount.textContent = gameState.winCount;
+            elements.finalLoseCount.textContent = gameState.loseCount;
+            
+            // 计算胜率
+            const winRate = gameState.totalRounds > 0 
+                ? Math.round((gameState.winCount / gameState.totalRounds) * 100) 
+                : 0;
+            elements.winRate.textContent = `${winRate}%`;
+            
+            // 显示结算模态框
+            elements.roundsCompleteModal.classList.remove('hidden');
+            
+            // 禁用游戏按钮
+            const numberButtons = document.querySelectorAll('.number-btn');
+            numberButtons.forEach(button => {
+                button.disabled = true;
+                button.classList.add('opacity-50', 'cursor-not-allowed');
+            });
+        }
+        
+        // 高亮显示输入结果
+        function highlightInputResults(isSuccess) {
+            const inputCircles = elements.inputDisplay.querySelectorAll('div');
+            
+            if (isSuccess) {
+                inputCircles.forEach(circle => {
+                    circle.classList.add('highlight-correct');
+                });
+            } else {
+                // 逐个验证并高亮
+                inputCircles.forEach((circle, index) => {
+                    const userNum = gameState.userInput[index];
+                    const targetNum = gameState.targetPassword[index];
+                    
+                    if (userNum === targetNum) {
+                        circle.classList.add('highlight-correct');
+                    } else {
+                        circle.classList.add('highlight-wrong');
+                    }
+                });
+            }
+        }
+        
+        // 更新尝试次数显示
+        function updateAttemptsDisplay() {
+            elements.attemptsCount.textContent = gameState.attempts;
+            const progressPercent = (gameState.attempts / gameState.maxAttempts) * 100;
+            elements.attemptsProgress.style.width = `${progressPercent}%`;
+            
+            if (progressPercent > 70) {
+                elements.attemptsProgress.classList.remove('bg-primary');
+                elements.attemptsProgress.classList.add('bg-danger');
+            } else {
+                elements.attemptsProgress.classList.remove('bg-danger');
+                elements.attemptsProgress.classList.add('bg-primary');
+            }
+        }
+        
+        // 保存尝试记录
+        function saveAttemptToHistory() {
+            const attemptEntry = document.createElement('div');
+            attemptEntry.className = 'py-1 px-2 border-b border-gray-100 flex justify-between';
+            
+            const attemptNumber = document.createElement('span');
+            attemptNumber.textContent = `尝试 ${gameState.attempts}:`;
+            
+            const attemptValue = document.createElement('span');
+            attemptValue.textContent = gameState.userInput.join('');
+            
+            attemptEntry.appendChild(attemptNumber);
+            attemptEntry.appendChild(attemptValue);
+            elements.attemptsHistory.appendChild(attemptEntry);
+            
+            elements.attemptsHistory.scrollTop = elements.attemptsHistory.scrollHeight;
+        }
+        
+        // 判断是否应该打乱键盘
+        function shouldShuffle() {
+            switch (gameState.shuffleFrequency) {
+                case 'everytime':
+                    return true;
+                case 'medium':
+                    return gameState.shuffleCounter % 2 === 0;
+                case 'rarely':
+                    return gameState.shuffleCounter % 3 === 0;
+                case 'never':
+                    return false;
+                default:
+                    return false;
+            }
+        }
+        
+        // 显示消息
+        function showMessage(text, type) {
+            elements.gameMessage.textContent = text;
+            elements.gameMessage.className = `mt-3 md:mt-4 text-center text-lg font-bold py-2 px-4 rounded-xl bounce-in`;
+            
+            if (type === 'success') {
+                elements.gameMessage.classList.add('bg-success/20', 'text-success', 'border-2', 'border-success');
+            } else if (type === 'danger') {
+                elements.gameMessage.classList.add('bg-danger/20', 'text-danger', 'border-2', 'border-danger');
+            }
+            
+            elements.gameMessage.classList.remove('hidden');
+        }
+        
+        // 播放音效
+        function playSound(type) {
+            try {
+                if (!window.AudioContext && !window.webkitAudioContext) return;
+                
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                const context = new AudioContext();
+                const oscillator = context.createOscillator();
+                const gainNode = context.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(context.destination);
+                
+                if (type === 'click') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(660, context.currentTime);
+                    gainNode.gain.setValueAtTime(0.1, context.currentTime);
+                    oscillator.start();
+                    oscillator.stop(context.currentTime + 0.1);
+                } else if (type === 'success') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(660, context.currentTime);
+                    oscillator.frequency.setValueAtTime(880, context.currentTime + 0.1);
+                    gainNode.gain.setValueAtTime(0.1, context.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.3);
+                    oscillator.start();
+                    oscillator.stop(context.currentTime + 0.3);
+                } else if (type === 'error') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(220, context.currentTime);
+                    gainNode.gain.setValueAtTime(0.1, context.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.3);
+                    oscillator.start();
+                    oscillator.stop(context.currentTime + 0.3);
+                } else if (type === 'shuffle') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(440, context.currentTime);
+                    oscillator.frequency.setValueAtTime(330, context.currentTime + 0.2);
+                    oscillator.frequency.setValueAtTime(440, context.currentTime + 0.4);
+                    gainNode.gain.setValueAtTime(0.05, context.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.6);
+                    oscillator.start();
+                    oscillator.stop(context.currentTime + 0.6);
+                }
+            } catch (e) {
+                console.log('音效播放失败:', e);
+            }
+        }
+        
+        // 开始游戏
+        function startGame() {
+            // 移动端特殊处理：确保语音已激活
+            if (gameState.isMobile) {
+                initializeMobileSpeech();
+            }
+            
+            // 验证并获取每轮局数设置
+            let totalRounds = parseInt(elements.customRounds.value, 10) || 4;
+            if (isNaN(totalRounds) || totalRounds < 4 || totalRounds > 30) {
+                elements.roundsWarning.classList.remove('hidden');
+                return;
+            }
+            
+            // 验证并获取每局尝试次数设置
+            let maxAttempts = parseInt(elements.customAttempts.value, 10) || 5;
+            if (isNaN(maxAttempts) || maxAttempts < 1 || maxAttempts > 15) {
+                elements.attemptsWarning.classList.remove('hidden');
+                return;
+            }
+            
+            // 处理自定义密码
+            const customPassword = elements.customPassword.value.trim();
+            if (customPassword) {
+                // 验证自定义密码
+                if (!/^\d+$/.test(customPassword)) {
+                    showMessage('自定义密码只能包含数字！', 'danger');
+                    return;
+                }
+                
+                if (customPassword.length < 3 || customPassword.length > 8) {
+                    showMessage('密码长度必须在3-8位之间！', 'danger');
+                    return;
+                }
+                
+                // 检查是否有重复数字
+                const passwordArray = customPassword.split('').map(Number);
+                if (hasDuplicates(passwordArray)) {
+                    elements.duplicateWarning.classList.remove('hidden');
+                    return;
+                }
+                
+                gameState.targetPassword = passwordArray;
+                gameState.passwordLength = gameState.targetPassword.length;
+                elements.passwordLength.value = gameState.passwordLength;
+                elements.lengthValue.textContent = gameState.passwordLength;
+            } else {
+                // 生成无重复数字的随机密码
+                gameState.targetPassword = generateRandomPassword(gameState.passwordLength);
+            }
+            
+            // 隐藏所有警告
+            elements.duplicateWarning.classList.add('hidden');
+            elements.roundsWarning.classList.add('hidden');
+            elements.attemptsWarning.classList.add('hidden');
+            
+            // 初始化轮次状态
+            gameState.totalRounds = totalRounds;
+            gameState.currentRound = 1;
+            gameState.winCount = 0;
+            gameState.loseCount = 0;
+            gameState.roundsHistory = [];
+            gameState.maxAttempts = maxAttempts;
+            
+            // 更新轮次显示
+            elements.totalRounds.textContent = gameState.totalRounds;
+            elements.currentRound.textContent = gameState.currentRound;
+            elements.maxAttempts.textContent = gameState.maxAttempts;
+            const progressPercent = (gameState.currentRound / gameState.totalRounds) * 100;
+            elements.roundsProgress.style.width = `${progressPercent}%`;
+            
+            // 重置游戏状态
+            gameState.userInput = [];
+            gameState.isPlaying = true;
+            gameState.shuffleCounter = 0;
+            gameState.attempts = 0;
+            gameState.attemptsHistory = [];
+            
+            elements.attemptsHistory.innerHTML = '';
+            elements.roundsHistory.innerHTML = '';
+            updateInputDisplay();
+            updateAttemptsDisplay();
+            updateRoundStats();
+            elements.gameMessage.classList.add('hidden');
+            elements.startGame.disabled = true;
+            elements.startGame.classList.remove('pulse');
+            elements.repeatAudio.disabled = false;
+            elements.resetGame.disabled = false;
+            elements.shuffleManually.disabled = false;
+            
+            elements.attemptsProgress.className = 'bg-primary h-2.5 rounded-full';
+            
+            const numberButtons = document.querySelectorAll('.number-btn');
+            numberButtons.forEach(button => {
+                button.disabled = false;
+                button.classList.remove('opacity-50', 'cursor-not-allowed');
+            });
+            
+            // 隐藏设置面板
+            if (gameState.settingsVisible) {
+                toggleSettingsPanel();
+            }
+            
+            // 只有当打乱频率不是"从不"时才打乱键盘
+            if (gameState.shuffleFrequency !== 'never') {
+                shuffleNumberPad();
+            }
+            
+            // 移动端语音播放前增加准备时间
+            const delay = gameState.isMobile ? 800 : 1000;
+            
+            setTimeout(() => {
+                playPasswordAudio(gameState.targetPassword);
+            }, delay);
+            
+            // 调试信息
+            console.log(`游戏开始，共${gameState.totalRounds}局，每局最多${gameState.maxAttempts}次尝试`);
+            console.log('第1局目标密码:', gameState.targetPassword);
+        }
+        
+        // 重置游戏
+        function resetGame() {
+            // 停止任何语音播报
+            stopSpeech();
+            
+            gameState.isPlaying = false;
+            gameState.isSpeaking = false;
+            gameState.userInput = [];
+            gameState.targetPassword = [];
+            gameState.attempts = 0;
+            gameState.attemptsHistory = [];
+            gameState.numberPositions = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+            
+            // 重置轮次状态
+            gameState.currentRound = 1;
+            gameState.winCount = 0;
+            gameState.loseCount = 0;
+            gameState.roundsHistory = [];
+            
+            elements.attemptsHistory.innerHTML = '';
+            elements.roundsHistory.innerHTML = '';
+            updateInputDisplay();
+            updateAttemptsDisplay();
+            updateRoundStats();
+            elements.gameMessage.classList.add('hidden');
+            elements.speechStatus.classList.add('hidden');
+            elements.startGame.disabled = false;
+            elements.startGame.classList.add('pulse');
+            elements.repeatAudio.disabled = true;
+            elements.resetGame.disabled = true;
+            elements.shuffleManually.disabled = true;
+            elements.duplicateWarning.classList.add('hidden');
+            elements.roundsCompleteModal.classList.add('hidden');
+            
+            elements.resetConfirmModal.classList.add('hidden');
+            elements.numberPad.classList.remove('shuffle-animation');
+            elements.attemptsProgress.className = 'bg-primary h-2.5 rounded-full';
+            
+            initializeNumberPad();
+        }
+        
+        // 事件监听
+        function setupEventListeners() {
+            // 设置面板切换
+            elements.settingsToggle.addEventListener('click', toggleSettingsPanel);
+            
+            // 密码长度滑块
+            elements.passwordLength.addEventListener('input', () => {
+                gameState.passwordLength = parseInt(elements.passwordLength.value, 10);
+                elements.lengthValue.textContent = gameState.passwordLength;
+                
+                // 清空可能不匹配长度的自定义密码
+                const currentCustom = elements.customPassword.value.trim();
+                if (currentCustom && currentCustom.length !== gameState.passwordLength) {
+                    elements.customPassword.value = '';
+                }
+            });
+            
+            // 每轮局数预设按钮
+            elements.roundsBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const value = parseInt(btn.dataset.value, 10);
+                    elements.customRounds.value = value;
+                    elements.roundsWarning.classList.add('hidden');
+                    
+                    // 高亮选中的按钮
+                    elements.roundsBtns.forEach(b => {
+                        b.classList.remove('bg-primary/20', 'font-medium');
+                        b.classList.add('bg-gray-200');
+                    });
+                    btn.classList.remove('bg-gray-200');
+                    btn.classList.add('bg-primary/20', 'font-medium');
+                });
+            });
+            
+            // 每轮局数自定义输入验证
+            elements.customRounds.addEventListener('input', () => {
+                const value = parseInt(elements.customRounds.value, 10);
+                
+                // 取消所有预设按钮的选中状态
+                elements.roundsBtns.forEach(b => {
+                    b.classList.remove('bg-primary/20', 'font-medium');
+                    b.classList.add('bg-gray-200');
+                });
+                
+                if (isNaN(value) || value < 4 || value > 30) {
+                    elements.roundsWarning.classList.remove('hidden');
+                } else {
+                    elements.roundsWarning.classList.add('hidden');
+                }
+            });
+            
+            // 每局尝试次数预设按钮
+            elements.attemptsBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const value = parseInt(btn.dataset.value, 10);
+                    elements.customAttempts.value = value;
+                    elements.attemptsWarning.classList.add('hidden');
+                    
+                    // 高亮选中的按钮
+                    elements.attemptsBtns.forEach(b => {
+                        b.classList.remove('bg-primary/20', 'font-medium');
+                        b.classList.add('bg-gray-200');
+                    });
+                    btn.classList.remove('bg-gray-200');
+                    btn.classList.add('bg-primary/20', 'font-medium');
+                });
+            });
+            
+            // 每局尝试次数自定义输入验证
+            elements.customAttempts.addEventListener('input', () => {
+                const value = parseInt(elements.customAttempts.value, 10);
+                
+                // 取消所有预设按钮的选中状态
+                elements.attemptsBtns.forEach(b => {
+                    b.classList.remove('bg-primary/20', 'font-medium');
+                    b.classList.add('bg-gray-200');
+                });
+                
+                if (isNaN(value) || value < 1 || value > 15) {
+                    elements.attemptsWarning.classList.remove('hidden');
+                } else {
+                    elements.attemptsWarning.classList.add('hidden');
+                }
+            });
+            
+            // 自定义密码输入验证
+            elements.customPassword.addEventListener('input', () => {
+                const value = elements.customPassword.value.trim();
+                if (value) {
+                    // 限制长度与滑块一致
+                    if (value.length !== gameState.passwordLength) {
+                        elements.duplicateWarning.textContent = 
+                            `<i class="fa fa-exclamation-circle mr-1"></i>密码长度必须为${gameState.passwordLength}位`;
+                        elements.duplicateWarning.classList.remove('hidden');
+                        return;
+                    }
+                    
+                    const passwordArray = value.split('').map(Number);
+                    if (hasDuplicates(passwordArray)) {
+                        elements.duplicateWarning.textContent = 
+                            `<i class="fa fa-exclamation-circle mr-1"></i>密码中包含重复数字，请修改`;
+                        elements.duplicateWarning.classList.remove('hidden');
+                    } else {
+                        elements.duplicateWarning.classList.add('hidden');
+                    }
+                } else {
+                    elements.duplicateWarning.classList.add('hidden');
+                }
+            });
+            
+            // 打乱频率选择
+            elements.shuffleFrequency.addEventListener('change', () => {
+                gameState.shuffleFrequency = elements.shuffleFrequency.value;
+                
+                const frequencyText = {
+                    'everytime': '每次尝试后',
+                    'medium': '中等',
+                    'rarely': '较少',
+                    'never': '从不'
+                };
+                elements.shuffleValue.textContent = frequencyText[gameState.shuffleFrequency];
+            });
+            
+            // 生成随机密码
+            elements.generatePassword.addEventListener('click', () => {
+                const randomPassword = generateRandomPassword(gameState.passwordLength);
+                elements.customPassword.value = randomPassword.join('');
+                elements.duplicateWarning.classList.add('hidden');
+            });
+            
+            // 手动打乱键盘
+            elements.shuffleManually.addEventListener('click', () => {
+                shuffleNumberPad();
+            });
+            
+            // 开始游戏
+            elements.startGame.addEventListener('click', startGame);
+            
+            // 重复播放
+            elements.repeatAudio.addEventListener('click', () => {
+                if (gameState.isPlaying && !gameState.isSpeaking) {
+                    playPasswordAudio(gameState.targetPassword);
+                }
+            });
+            
+            // 重置游戏按钮
+            elements.resetGame.addEventListener('click', () => {
+                if (gameState.isPlaying) {
+                    elements.resetConfirmModal.classList.remove('hidden');
+                }
+            });
+            
+            // 取消重置
+            elements.cancelReset.addEventListener('click', () => {
+                elements.resetConfirmModal.classList.add('hidden');
+            });
+            
+            // 确认重置
+            elements.confirmReset.addEventListener('click', resetGame);
+            
+            // 关闭教程
+            elements.closeTutorial.addEventListener('click', () => {
+                elements.tutorialModal.classList.add('hidden');
+                localStorage.setItem('tutorialShown', 'true');
+            });
+            
+            // 关闭语音支持提示
+            elements.closeSpeechSupport.addEventListener('click', () => {
+                elements.speechSupportModal.classList.add('hidden');
+            });
+            
+            // 开始新的一轮
+            elements.newRound.addEventListener('click', () => {
+                elements.roundsCompleteModal.classList.add('hidden');
+                startGame();
+            });
+            
+            // 关闭轮次结果，返回设置
+            elements.closeRoundResult.addEventListener('click', () => {
+                elements.roundsCompleteModal.classList.add('hidden');
+                resetGame();
+                // 显示设置面板
+                if (!gameState.settingsVisible) {
+                    toggleSettingsPanel();
+                }
+            });
+            
+            // 点击模态框外部关闭
+            window.addEventListener('click', (e) => {
+                if (e.target === elements.resetConfirmModal) {
+                    elements.resetConfirmModal.classList.add('hidden');
+                }
+                if (e.target === elements.tutorialModal) {
+                    elements.tutorialModal.classList.add('hidden');
+                    localStorage.setItem('tutorialShown', 'true');
+                }
+                if (e.target === elements.speechSupportModal) {
+                    elements.speechSupportModal.classList.add('hidden');
+                }
+                if (e.target === elements.roundsCompleteModal) {
+                    elements.roundsCompleteModal.classList.add('hidden');
+                }
+            });
+            
+            // 窗口大小变化时重新调整间距
+            window.addEventListener('resize', adjustGameContainerMargin);
+            
+            // 移动端：触摸任意位置激活语音（首次使用时）
+            if (gameState.isMobile) {
+                document.addEventListener('touchstart', function activateMobileSpeechOnTouch() {
+                    initializeMobileSpeech();
+                    document.removeEventListener('touchstart', activateMobileSpeechOnTouch);
+                }, { once: true });
+            }
+        }
+        
+        // 初始化游戏
+        function initGame() {
+            // 检测设备类型
+            detectMobileDevice();
+            
+            // 初始化语音选项
+            initVoiceOptions();
+            
+            // 默认选中4局和5次尝试
+            elements.roundsBtns[0].click();
+            elements.attemptsBtns[1].click();
+            
+            initializeNumberPad();
+            setupEventListeners();
+            updateInputDisplay();
+            elements.maxAttempts.textContent = gameState.maxAttempts;
+            
+            // 初始化游戏容器间距 - 关键优化点
+            adjustGameContainerMargin();
+            
+            // 检查用户是否已查看过教程
+            const tutorialShown = localStorage.getItem('tutorialShown');
+            if (!tutorialShown) {
+                elements.tutorialModal.classList.remove('hidden');
+            }
+            
+            // 检查语音合成支持
+            if (!('speechSynthesis' in window)) {
+                elements.speechSupportModal.classList.remove('hidden');
+            }
+        }
+        
+        // 启动游戏
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
